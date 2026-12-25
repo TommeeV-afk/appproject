@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Thai Digital ID - Secure Mobile Dashboard</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Noto Sans Thai & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --primary: #3B408B;
+      --primary-dark: #2D3278;
+      --lavender: #F0F0F8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+      background-color: #0f172a;
+      overflow: hidden;
+    }
+
+    /* Hide scrollbars cleanly while keeping scroll functional */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Shake animation for wrong passcode */
+    @keyframes passcodeShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: passcodeShake 0.36s ease-in-out;
+    }
+
+    /* Subtle pattern for memorial banner */
+    .memorial-pattern {
+      background-color: #2A2B2E;
+      background-image:
+        linear-gradient(135deg, rgba(255,255,255,0.04) 25%, transparent 25%),
+        linear-gradient(225deg, rgba(255,255,255,0.04) 25%, transparent 25%),
+        linear-gradient(45deg, rgba(255,255,255,0.04) 25%, transparent 25%),
+        linear-gradient(315deg, rgba(255,255,255,0.04) 25%, #2A2B2E 25%);
+      background-size: 28px 28px;
+    }
+
+    /* Toast fade animation */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* 3D card inspection overlay & holographic sheen */
+    .inspect-perspective {
+      perspective: 1100px;
+    }
+
+    .id-inspect-card {
+      transform-style: preserve-3d;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+
+    .holo-sheen {
+      background: linear-gradient(
+        115deg,
+        rgba(255, 255, 255, 0) 20%,
+        rgba(255, 255, 255, 0.36) 45%,
+        rgba(147, 197, 253, 0.28) 55%,
+        rgba(255, 255, 255, 0) 78%
+      );
+      mix-blend-mode: screen;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-[100dvh] bg-slate-900">
+
+  <!-- Mobile App Frame (max 430px centered on desktop) -->
+  <div id="app-frame" class="relative w-full max-w-[540px] h-[min(100dvh,1024px)] bg-[#3B408B] overflow-hidden shadow-2xl mx-auto">
+
+    <!-- 1. FIXED TOP PROFILE HEADER (top: 0, height: 88px, z-40) -->
+    <header id="top-header" class="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[540px] h-[72px] z-[60] bg-[#3B408B] px-4 flex items-center justify-between transition-colors">
+      <!-- Left: Avatar/Back + Greeting + Name -->
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Back Button (shown only during enlarged card inspection) -->
+        <button
+          id="btn-inspect-back"
+          type="button"
+          aria-label="กลับสู่หน้าหลัก"
+          class="hidden w-10 h-10 rounded-full bg-[#2D3278] hover:bg-[#1a1d52] active:scale-95 transition items-center justify-center text-white shrink-0 cursor-pointer"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+
+        <!-- Avatar (hidden during enlarged card inspection) -->
+        <div id="header-avatar" class="w-10 h-10 rounded-full overflow-hidden border border-white/30 bg-[#EFEFF8] shrink-0 flex items-center justify-center">
+          <img
+            src="profile-avatar.webp"
+            alt="โปรไฟล์ คุณ จิรภัทร วัฒนพฤกษ์"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            class="w-full h-full object-cover"
+          />
+          <div class="hidden w-full h-full items-center justify-center text-[#3B408B] font-bold text-sm">JW</div>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-white/90 text-xs font-medium">สวัสดี</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-semibold tracking-wide shadow-sm">
+              <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+              ONLINE
+            </span>
+          </div>
+          <h1 class="text-white text-[15px] font-semibold truncate leading-tight mt-0.5">
+            คุณ จิรภัทร วัฒนพฤกษ์
+          </h1>
+        </div>
+      </div>
+
+      <!-- Right: Notification & Power/Lock (or Rotate) Buttons -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button
+          id="btn-notify"
+          type="button"
+          aria-label="การแจ้งเตือน"
+          class="w-10 h-10 rounded-full bg-[#2D3278] hover:bg-[#1a1d52] active:scale-95 transition flex items-center justify-center text-white shadow-inner cursor-pointer"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+        </button>
+        <button
+          id="btn-lock"
+          type="button"
+          aria-label="ล็อกบัตรประชาชน"
+          class="w-10 h-10 rounded-full bg-[#2D3278] hover:bg-[#1a1d52] active:scale-95 transition flex items-center justify-center text-white shadow-inner cursor-pointer"
+        >
+          <svg id="icon-lock-power" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+            <line x1="12" y1="2" x2="12" y2="12"></line>
+          </svg>
+          <svg id="icon-inspect-rotate" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. FIXED ID CARD SECTION (behind scrollable white sheet, z-10) -->
+    <section class="fixed top-[72px] left-1/2 -translate-x-1/2 w-full max-w-[540px] z-10 px-6 pt-0 pb-3 flex flex-col items-center">
+      <!-- Compact ID Card Trigger Box (max 340px, 1.586:1 ratio) -->
+      <div
+        id="id-card-trigger"
+        role="button"
+        tabindex="0"
+        aria-label="แตะเพื่อปลดล็อกและดูบัตรประชาชน"
+        class="relative w-full max-w-[496px] aspect-[1.586/1] rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-[#e8f4fc] cursor-pointer active:scale-[0.99] transition"
+      >
+        <!-- Crisp Thai National ID Card Image (IMG_2711_3.jpeg) with fallback -->
+        <div
+          id="id-card-content"
+          class="relative w-full h-full bg-[#e8f4fc] transition-all duration-300 blur-md scale-[1.03]"
+        >
+          <video
+            id="id-card-img"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="auto"
+            aria-label="วิดีโอบัตรประจำตัวประชาชน นาย จิรภัทร วัฒนพฤกษ์"
+            onerror="this.dataset.loadFailed='1'; this.style.display='none'; const fallback=document.getElementById('id-card-fallback'); if(fallback){fallback.classList.remove('hidden'); fallback.classList.add('flex');}"
+            class="w-full h-full object-fill relative z-10"
+          >
+            <source src="thai_id_video.mp4" type="video/mp4" />
+          </video>
+          <!-- Fallback mockup if IMG_2711_3.jpeg cannot be loaded -->
+          <div
+            id="id-card-fallback"
+            class="hidden w-full h-full bg-gradient-to-br from-[#e8f4fc] via-[#f4f9fd] to-[#dbeafe] p-3.5 flex flex-col justify-between"
+          >
+            <div class="flex items-start justify-between border-b border-[#3B408B]/15 pb-1.5">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-full bg-[#3B408B] flex items-center justify-center text-amber-300 shrink-0">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L14.8 8.2L21.5 9L16.5 13.6L17.9 20.2L12 16.9L6.1 20.2L7.5 13.6L2.5 9L9.2 8.2L12 2Z" />
+                  </svg>
+                </div>
+                <div class="leading-tight">
+                  <p class="text-[10px] font-bold text-[#3B408B]">บัตรประจำตัวประชาชน</p>
+                  <p class="text-[8px] font-medium text-slate-600">Thai National ID Card</p>
+                </div>
+              </div>
+              <div class="text-right leading-tight">
+                <p class="text-[7px] text-slate-500">เลขประจำตัวประชาชน</p>
+                <p class="text-[10px] font-bold tracking-wider text-slate-800">1 2090 00432 27 4</p>
+              </div>
+            </div>
+            <div class="flex items-end justify-between gap-2 my-auto pt-1">
+              <div class="space-y-1 flex-1 min-w-0">
+                <p class="text-[11px] font-bold text-slate-900 truncate">นาย จิรภัทร วัฒนพฤกษ์</p>
+                <p class="text-[9.5px] font-semibold text-slate-800 truncate">Mr. Jirapat Vadhanaphruk</p>
+                <p class="text-[8px] text-slate-600">เกิดวันที่ 5 เม.ย. 2547 • 5 Apr. 2004</p>
+                <p class="text-[7.5px] text-slate-600 truncate">5/5 หมู่ 5 ต.หนองไผ่แก้ว อ.บ้านบึง จ.ชลบุรี</p>
+              </div>
+              <div class="w-[54px] h-[68px] rounded bg-slate-200 border border-slate-300 shrink-0"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lock Overlay (visible when locked) -->
+        <div
+          id="id-lock-overlay"
+          class="absolute inset-0 bg-white/5 backdrop-blur-[0.5px] flex flex-col items-center justify-center gap-2 transition-opacity duration-300"
+        >
+          <div class="w-24 h-24 flex items-center justify-center text-slate-800 drop-shadow-md">
+            <svg class="w-16 h-16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V7zm3 7a1.5 1.5 0 0 1 .75 2.8V18a.75.75 0 0 1-1.5 0v-1.2A1.5 1.5 0 0 1 12 14z" />
+            </svg>
+          </div>
+          <span class="text-slate-900 text-xs font-semibold drop-shadow-sm">
+            คลิกเพื่อแสดงบัตร
+          </span>
+        </div>
+      </div>
+
+      <!-- 3 Action Buttons Directly Below Card -->
+      <div class="mt-4 flex items-center justify-center gap-3">
+        <!-- 1) User Profile Circle Button -->
+        <button
+          id="btn-action-profile"
+          type="button"
+          aria-label="ข้อมูลส่วนตัว"
+          class="action-btn w-10 h-10 rounded-full bg-[#2D3278] text-white flex items-center justify-center shadow-md transition active:scale-95 opacity-50 cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </button>
+
+        <!-- 2) Expand Card Pill Button -->
+        <button
+          id="btn-action-expand"
+          type="button"
+          class="action-btn h-10 px-4 rounded-full bg-[#2D3278] text-white text-xs font-medium flex items-center gap-2 shadow-md transition active:scale-95 opacity-50 cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span>ขยายรูปบัตร</span>
+        </button>
+
+        <!-- 3) Refresh/Flip Card Circle Button -->
+        <button
+          id="btn-action-flip"
+          type="button"
+          aria-label="พลิกดูด้านหลังบัตร"
+          class="action-btn w-10 h-10 rounded-full bg-[#2D3278] text-white flex items-center justify-center shadow-md transition active:scale-95 opacity-50 cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. SCROLLABLE WHITE BOTTOM SHEET (z-20, pointer-events-none on scroll wrapper) -->
+    <main
+      id="sheet-scroll-container"
+      class="absolute inset-0 z-20 overflow-y-auto no-scrollbar pointer-events-none"
+    >
+      <!-- Top Spacer (lets clicks pass cleanly through to the ID card & 3 buttons) -->
+      <div class="h-[442px] w-full pointer-events-none shrink-0"></div>
+
+      <!-- White Sheet Content -->
+      <div class="bg-white rounded-t-[28px] min-h-[100dvh] pointer-events-auto shadow-2xl px-4 pt-3 pb-28">
+        <!-- Grab Handle Pill -->
+        <div class="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-4"></div>
+
+        <!-- Section Header -->
+        <div class="flex items-center justify-between mb-4 px-1">
+          <h2 class="text-base font-bold text-slate-900">เมนูบริการ</h2>
+          <button
+            id="btn-see-all"
+            type="button"
+            class="text-xs font-medium text-slate-500 hover:text-[#3B408B] flex items-center gap-0.5 cursor-pointer"
+          >
+            <span>ทั้งหมด</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 4 Separated Interactive Service Icons -->
+        <div class="grid grid-cols-4 gap-2 text-center">
+          <!-- Icon 1: ตรวจสอบคำขอ -->
+          <button
+            type="button"
+            data-toast="เปิดบริการ: ตรวจสอบคำขอ"
+            class="service-btn flex flex-col items-center gap-2 group cursor-pointer active:scale-95 transition"
+          >
+            <div class="w-14 h-14 rounded-full bg-[#EFEFF8] group-hover:bg-[#e3e3f5] flex items-center justify-center text-[#3B408B] transition">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                <circle cx="9.5" cy="11.5" r="2"></circle>
+                <line x1="14" y1="10" x2="17" y2="10"></line>
+                <line x1="14" y1="13.5" x2="17" y2="13.5"></line>
+                <path d="M6.5 16c.5-1.2 1.7-2 3-2s2.5.8 3 2"></path>
+              </svg>
+            </div>
+            <span class="text-[11px] font-medium text-slate-700 leading-tight">ตรวจสอบ<br />คำขอ</span>
+          </button>
+
+          <!-- Icon 2: การรับรองเอกสาร -->
+          <button
+            type="button"
+            data-toast="เปิดบริการ: การรับรองเอกสาร"
+            class="service-btn flex flex-col items-center gap-2 group cursor-pointer active:scale-95 transition"
+          >
+            <div class="w-14 h-14 rounded-full bg-[#EFEFF8] group-hover:bg-[#e3e3f5] flex items-center justify-center text-[#3B408B] transition">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <path d="m9 15 2 2 4-4"></path>
+              </svg>
+            </div>
+            <span class="text-[11px] font-medium text-slate-700 leading-tight">การรับรอง<br />เอกสาร</span>
+          </button>
+
+          <!-- Icon 3: แจ้งย้ายที่อยู่ -->
+          <button
+            type="button"
+            data-toast="เปิดบริการ: แจ้งย้ายที่อยู่"
+            class="service-btn flex flex-col items-center gap-2 group cursor-pointer active:scale-95 transition"
+          >
+            <div class="w-14 h-14 rounded-full bg-[#EFEFF8] group-hover:bg-[#e3e3f5] flex items-center justify-center text-[#3B408B] transition">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+              </svg>
+            </div>
+            <span class="text-[11px] font-medium text-slate-700 leading-tight">แจ้งย้าย<br />ที่อยู่</span>
+          </button>
+
+          <!-- Icon 4: เร็วๆ นี้ -->
+          <button
+            type="button"
+            data-toast="บริการใหม่กำลังจะเปิดให้ใช้งานเร็วๆ นี้"
+            class="service-btn flex flex-col items-center gap-2 group cursor-pointer active:scale-95 transition opacity-60"
+          >
+            <div class="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <polyline points="12 7 12 12 15 14"></polyline>
+              </svg>
+            </div>
+            <span class="text-[11px] font-medium text-slate-400 leading-tight">เร็วๆ นี้</span>
+          </button>
+        </div>
+
+        <!-- Elongated Auto-Sliding Banner Carousel (4s interval, rectangular with slight rounded edges) -->
+        <div class="mt-5 -mx-3 px-2">
+          <div class="w-full rounded-xl overflow-hidden shadow-sm border border-slate-100">
+            <div id="banner-track" class="flex w-full transition-transform duration-500 ease-out">
+              <!-- Slide 1: supplied memorial artwork with transparent rounded corners -->
+              <button
+                type="button"
+                data-toast="เปิดหน้า: สถิตอยู่ในใจตราบนิรันดร์"
+                class="banner-slide shrink-0 w-full aspect-[5.86/1] relative block cursor-pointer focus:outline-none overflow-visible"
+              >
+                <img src="banner-memorial.png" alt="สถิตอยู่ในใจตราบนิรันดร์" class="absolute inset-0 w-full h-full object-contain" />
+              </button>
+
+              <!-- Slide 2: supplied online registry artwork with transparent rounded corners -->
+              <button
+                type="button"
+                data-toast="เปิดหน้า: บริการทะเบียนออนไลน์"
+                class="banner-slide shrink-0 w-full aspect-[5.86/1] relative block cursor-pointer focus:outline-none overflow-visible"
+              >
+                <img src="banner-online.png" alt="บริการทะเบียนออนไลน์" class="absolute inset-0 w-full h-full object-contain" />
+              </button>
+            </div>
+          </div>
+
+          <!-- Clickable Pagination Dots -->
+          <div class="mt-2.5 flex items-center justify-center gap-1.5">
+            <button
+              id="banner-dot-0"
+              type="button"
+              aria-label="แบนเนอร์ที่ 1"
+              class="w-4 h-1.5 rounded-full bg-[#3B408B] transition-all duration-300 cursor-pointer"
+            ></button>
+            <button
+              id="banner-dot-1"
+              type="button"
+              aria-label="แบนเนอร์ที่ 2"
+              class="w-1.5 h-1.5 rounded-full bg-slate-300 transition-all duration-300 cursor-pointer"
+            ></button>
+          </div>
+        </div>
+
+        <!-- Announcements Section -->
+        <div class="mt-6">
+          <div class="flex items-center justify-between mb-3 px-1">
+            <h2 class="text-base font-bold text-slate-900">ข่าวสารและประกาศ</h2>
+            <span class="text-[11px] text-[#3B408B] font-medium">อัปเดตล่าสุด</span>
+          </div>
+
+          <div class="space-y-3">
+            <!-- Announcement Card 1 -->
+            <article class="rounded-2xl border border-[#3B408B]/20 bg-white p-4 shadow-sm hover:border-[#3B408B]/40 transition cursor-pointer" data-toast="เปิดอ่าน: เชิญชวนผู้มีสิทธิ์เลือกตั้ง/ประชามติ">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-full bg-[#EFEFF8] text-[#3B408B] flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-900 truncate">เชิญชวนผู้มีสิทธิ์เลือกตั้ง/ประชามติ</h3>
+                </div>
+                <span class="text-[11px] text-slate-400 shrink-0">25/12/2569</span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                ขอเชิญผู้มีสิทธิ์ตรวจสอบรายชื่อและหน่วยเลือกตั้งของตนเองล่วงหน้าผ่านระบบดิจิทัล เพื่อความสะดวก รวดเร็ว และปลอดภัยในวันเลือกตั้ง
+              </p>
+            </article>
+
+            <!-- Announcement Card 2 -->
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[#3B408B]/40 transition cursor-pointer" data-toast="เปิดอ่าน: แจ้งเตือนความปลอดภัยไซเบอร์">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-900 truncate">แจ้งเตือนความปลอดภัยไซเบอร์</h3>
+                </div>
+                <span class="text-[11px] text-slate-400 shrink-0">20/12/2569</span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                ห้ามเปิดเผยรหัสผ่าน 8 หลักหรือรหัส OTP แก่ผู้อื่นโดยเด็ดขาด หากพบการเข้าถึงผิดปกติสามารถกดปุ่มล็อกมุมขวาบนได้ทันที
+              </p>
+            </article>
+
+            <!-- Announcement Card 3 -->
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-[#3B408B]/40 transition cursor-pointer" data-toast="เปิดอ่าน: ปิดปรับปรุงระบบชั่วคราว">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="8" x2="12" y2="12"></line>
+                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                  </div>
+                  <h3 class="text-sm font-bold text-slate-900 truncate">ปิดปรับปรุงระบบทะเบียนออนไลน์</h3>
+                </div>
+                <span class="text-[11px] text-slate-400 shrink-0">18/12/2569</span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                ระบบจะทำการปิดปรับปรุงเพื่ออัปเกรดความปลอดภัยในวันอาทิตย์ที่ 28 ธันวาคม เวลา 01:00 - 04:00 น. ขออภัยในความไม่สะดวก
+              </p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Floating Chat Bubble Button (z-45) -->
+    <button
+      id="btn-chat"
+      type="button"
+      aria-label="แชทช่วยเหลือ"
+      class="fixed bottom-[86px] right-[max(16px,calc(50%-215px+16px))] z-[45] w-12 h-12 rounded-full bg-white text-[#3B408B] shadow-lg border border-slate-100 flex items-center justify-center hover:bg-[#EFEFF8] active:scale-95 transition cursor-pointer"
+    >
+      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+        <circle cx="9" cy="11.5" r="0.8" fill="currentColor"></circle>
+        <circle cx="12.5" cy="11.5" r="0.8" fill="currentColor"></circle>
+        <circle cx="16" cy="11.5" r="0.8" fill="currentColor"></circle>
+      </svg>
+    </button>
+
+    <!-- 4. FIXED BOTTOM NAVIGATION BAR (z-40) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[540px] h-[72px] z-40 bg-white border-t border-slate-200 px-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+      <!-- Tab 1: หน้าหลัก -->
+      <button type="button" data-tab="หน้าหลัก" class="nav-tab relative flex flex-col items-center justify-center gap-1 w-16 h-full text-[#3B408B] cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"></path>
+        </svg>
+        <span class="text-[10.5px] font-semibold">หน้าหลัก</span>
+        <span class="tab-indicator absolute bottom-1 w-8 h-1 rounded-full bg-[#3B408B]"></span>
+      </button>
+
+      <!-- Tab 2: เอกสาร -->
+      <button type="button" data-tab="เอกสาร" class="nav-tab relative flex flex-col items-center justify-center gap-1 w-16 h-full text-slate-500 cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="8" y1="13" x2="16" y2="13"></line>
+          <line x1="8" y1="17" x2="14" y2="17"></line>
+        </svg>
+        <span class="text-[10.5px] font-medium">เอกสาร</span>
+        <span class="tab-indicator absolute bottom-1 w-8 h-1 rounded-full bg-transparent"></span>
+      </button>
+
+      <!-- Tab 3: Raised Center Scan Button -->
+      <div class="relative flex flex-col items-center justify-end w-16 h-full pb-2">
+        <button
+          id="btn-scan"
+          type="button"
+          aria-label="สแกน QR Code"
+          class="absolute -top-6 w-14 h-14 rounded-full bg-[#3B408B] text-white shadow-lg border-4 border-white flex items-center justify-center hover:bg-[#2D3278] active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"></path>
+            <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2"></path>
+            <line x1="7" y1="12" x2="17" y2="12"></line>
+          </svg>
+        </button>
+        <span class="text-[10.5px] font-medium text-slate-600 mt-5">สแกน</span>
+      </div>
+
+      <!-- Tab 4: ประวัติ -->
+      <button type="button" data-tab="ประวัติ" class="nav-tab relative flex flex-col items-center justify-center gap-1 w-16 h-full text-slate-500 cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10"></polyline>
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          <polyline points="12 7 12 12 15 14"></polyline>
+        </svg>
+        <span class="text-[10.5px] font-medium">ประวัติ</span>
+        <span class="tab-indicator absolute bottom-1 w-8 h-1 rounded-full bg-transparent"></span>
+      </button>
+
+      <!-- Tab 5: ตั้งค่า -->
+      <button type="button" data-tab="ตั้งค่า" class="nav-tab relative flex flex-col items-center justify-center gap-1 w-16 h-full text-slate-500 cursor-pointer">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="21" x2="4" y2="14"></line>
+          <line x1="4" y1="10" x2="4" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12" y2="3"></line>
+          <line x1="20" y1="21" x2="20" y2="16"></line>
+          <line x1="20" y1="12" x2="20" y2="3"></line>
+          <line x1="1" y1="14" x2="7" y2="14"></line>
+          <line x1="9" y1="8" x2="15" y2="8"></line>
+          <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span class="text-[10.5px] font-medium">ตั้งค่า</span>
+        <span class="tab-indicator absolute bottom-1 w-8 h-1 rounded-full bg-transparent"></span>
+      </button>
+    </nav>
+
+    <!-- 5. SLIDE-UP 8-DIGIT PASSCODE BOTTOM SHEET MODAL (z-[9999]) -->
+    <div
+      id="passcode-modal"
+      class="fixed inset-0 z-[9999] flex items-end justify-center pointer-events-none opacity-0 transition-opacity duration-200"
+      aria-hidden="true"
+    >
+      <!-- Backdrop -->
+      <div id="passcode-backdrop" class="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]"></div>
+
+      <!-- Bottom Sheet -->
+      <div
+        id="passcode-sheet"
+        class="relative z-10 w-full max-w-[540px] bg-white rounded-t-[28px] px-6 pt-3 pb-7 shadow-2xl translate-y-full transition-transform duration-300 ease-out"
+      >
+        <div class="w-10 h-1.5 rounded-full bg-slate-200 mx-auto mb-3"></div>
+        <h2 class="text-center text-lg font-bold text-[#3B408B]">ระบุรหัสผ่าน</h2>
+        <p class="text-center text-xs text-slate-500 mt-1">กรอกรหัสผ่าน 8 หลักเพื่อแสดงบัตรประชาชน</p>
+
+        <!-- 8 PIN Dots -->
+        <div id="passcode-dots-wrap" class="flex items-center justify-center gap-3 my-5">
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+          <span class="pin-dot w-3.5 h-3.5 rounded-full bg-[#EFEFF8] border border-[#3B408B]/20 transition-all duration-150"></span>
+        </div>
+
+        <!-- Numeric Keypad -->
+        <div class="grid grid-cols-3 gap-y-3 gap-x-6 max-w-[300px] mx-auto place-items-center">
+          <button type="button" data-key="1" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">1</button>
+          <button type="button" data-key="2" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">2</button>
+          <button type="button" data-key="3" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">3</button>
+          <button type="button" data-key="4" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">4</button>
+          <button type="button" data-key="5" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">5</button>
+          <button type="button" data-key="6" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">6</button>
+          <button type="button" data-key="7" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">7</button>
+          <button type="button" data-key="8" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">8</button>
+          <button type="button" data-key="9" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">9</button>
+          <div class="w-16 h-16"></div>
+          <button type="button" data-key="0" class="keypad-btn w-16 h-16 rounded-full bg-[#EFEFF8] hover:bg-[#e2e2f3] active:scale-95 text-[#3B408B] text-2xl font-semibold flex items-center justify-center transition cursor-pointer">0</button>
+          <button id="keypad-backspace" type="button" aria-label="ลบตัวเลข" class="w-16 h-16 rounded-full hover:bg-slate-100 active:scale-95 text-[#3B408B] flex items-center justify-center transition cursor-pointer">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+              <line x1="18" y1="9" x2="12" y2="15"></line>
+              <line x1="12" y1="9" x2="18" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+
+        <button
+          id="btn-forgot-pin"
+          type="button"
+          class="mt-5 mx-auto block px-4 py-1.5 rounded-full bg-[#EFEFF8] text-[#3B408B] text-xs font-medium hover:bg-[#e2e2f3] transition cursor-pointer"
+        >
+          ลืมรหัสผ่าน
+        </button>
+      </div>
+    </div>
+
+    <!-- 5B. ENLARGED 90°-ROTATED ID CARD INSPECTION OVERLAY (z-[9995]) -->
+    <div
+      id="card-inspect-modal"
+      class="fixed inset-0 z-[9995] bg-[#3B408B]/95 backdrop-blur-md flex flex-col items-center justify-between p-4 pointer-events-none opacity-0 transition-opacity duration-300 inspect-perspective"
+      aria-hidden="true"
+    >
+      <!-- Top Inspection Header -->
+      <div class="w-full max-w-[540px] flex items-center justify-between text-white pt-1">
+        <button
+          id="btn-inspect-back"
+          type="button"
+          aria-label="ย้อนกลับ"
+          class="w-10 h-10 rounded-full bg-[#2D3278] hover:bg-[#1a1d52] flex items-center justify-center shadow active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <div class="text-center">
+          <p class="text-xs font-semibold tracking-wide text-white/95">มุมมองบัตรแบบขยาย</p>
+          <p class="text-[10px] text-white/70">ลากหรือเอียงเพื่อดูโฮโลแกรม</p>
+        </div>
+        <button
+          id="btn-inspect-rotate"
+          type="button"
+          aria-label="หมุนบัตร"
+          class="w-10 h-10 rounded-full bg-[#2D3278] hover:bg-[#1a1d52] flex items-center justify-center shadow active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Rotated Enlarged ID Card -->
+      <div
+        id="id-inspect-card"
+        class="id-inspect-card relative w-[min(78vw,340px)] aspect-[1.586/1] rounded-2xl overflow-hidden shadow-2xl border border-white/25 bg-[#e8f4fc]"
+        style="transform: rotate(90deg) scale(1.18);"
+      >
+        <video
+          autoplay
+          muted
+          loop
+          playsinline
+          preload="auto"
+          aria-label="วิดีโอบัตรประจำตัวประชาชนขยาย นาย จิรภัทร วัฒนพฤกษ์"
+          onerror="this.dataset.loadFailed='1';"
+          class="w-full h-full object-fill relative z-10"
+        >
+          <source src="thai_id_video.mp4" type="video/mp4" />
+        </video>
+        <div id="holo-sheen-layer" class="holo-sheen absolute inset-0 opacity-60 z-20"></div>
+      </div>
+
+      <!-- Bottom Hint -->
+      <div class="pb-3">
+        <button
+          id="btn-inspect-close"
+          type="button"
+          class="px-5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium backdrop-blur transition cursor-pointer"
+        >
+          ปิดหน้าต่างขยายบัตร
+        </button>
+      </div>
+    </div>
+
+    <!-- Custom Toast Notification (never uses alert) -->
+    <div
+      id="toast"
+      class="fixed top-[98px] left-1/2 -translate-x-1/2 z-[10000] px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-medium shadow-lg pointer-events-none opacity-0 -translate-y-2 whitespace-nowrap max-w-[90%] truncate"
+    ></div>
+
+  </div>
+
+  <!-- Defensive Vanilla JavaScript -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const CORRECT_PIN = '04052009';
+      let currentPin = '';
+      let isUnlocked = false;
+      let isChecking = false;
+      let toastTimer = null;
+
+      // Banner Carousel State
+      let currentSlide = 0;
+      const totalSlides = 2;
+      let bannerInterval = null;
+      let bannerResumeTimer = null;
+
+      // Enlarged Card Inspection State
+      let isInspectOpen = false;
+      let inspectRotationDeg = 90;
+
+      // Cached DOM references
+      const idCardTrigger = document.getElementById('id-card-trigger');
+      const idCardContent = document.getElementById('id-card-content');
+      const idLockOverlay = document.getElementById('id-lock-overlay');
+      const actionButtons = document.querySelectorAll('.action-btn');
+
+      // Passcode Modal DOM references
+      const passcodeModal = document.getElementById('passcode-modal');
+      const passcodeSheet = document.getElementById('passcode-sheet');
+      const passcodeBackdrop = document.getElementById('passcode-backdrop');
+      const passcodeDotsWrap = document.getElementById('passcode-dots-wrap');
+      const pinDots = document.querySelectorAll('.pin-dot');
+      const keypadBtns = document.querySelectorAll('.keypad-btn');
+      const backspaceBtn = document.getElementById('keypad-backspace');
+      const forgotPinBtn = document.getElementById('btn-forgot-pin');
+
+      // Header & Navigation DOM references
+      const btnNotify = document.getElementById('btn-notify');
+      const btnLock = document.getElementById('btn-lock');
+      const btnSeeAll = document.getElementById('btn-see-all');
+      const btnChat = document.getElementById('btn-chat');
+
+      const headerAvatar = document.getElementById('header-avatar');
+      const iconLockPower = document.getElementById('icon-lock-power');
+      const iconInspectRotate = document.getElementById('icon-inspect-rotate');
+      const btnScan = document.getElementById('btn-scan');
+      const toastEl = document.getElementById('toast');
+
+      const bannerTrack = document.getElementById('banner-track');
+      const dot0 = document.getElementById('banner-dot-0');
+      const dot1 = document.getElementById('banner-dot-1');
+
+      // Toast helper
+      function showToast(message) {
+        if (!toastEl) return;
+        toastEl.textContent = message;
+        toastEl.classList.remove('opacity-0', '-translate-y-2');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('opacity-100', 'translate-y-0');
+          toastEl.classList.add('opacity-0', '-translate-y-2');
+        }, 2200);
+      }
+
+      // Passcode Modal Controls
+      function openPasscodeModal() {
+        if (!passcodeModal || !passcodeSheet) return;
+        currentPin = '';
+        isChecking = false;
+        renderPinDots();
+        passcodeModal.classList.remove('pointer-events-none', 'opacity-0');
+        passcodeModal.classList.add('pointer-events-auto', 'opacity-100');
+        passcodeModal.setAttribute('aria-hidden', 'false');
+        requestAnimationFrame(() => {
+          passcodeSheet.classList.remove('translate-y-full');
+          passcodeSheet.classList.add('translate-y-0');
+        });
+      }
+
+      function closePasscodeModal() {
+        if (!passcodeModal || !passcodeSheet) return;
+        passcodeSheet.classList.remove('translate-y-0');
+        passcodeSheet.classList.add('translate-y-full');
+        passcodeModal.classList.remove('opacity-100', 'pointer-events-auto');
+        passcodeModal.classList.add('opacity-0', 'pointer-events-none');
+        passcodeModal.setAttribute('aria-hidden', 'true');
+        currentPin = '';
+        renderPinDots();
+      }
+
+      function renderPinDots(isError = false) {
+        pinDots.forEach((dot, idx) => {
+          dot.className = 'pin-dot w-3.5 h-3.5 rounded-full transition-all duration-150 ';
+          if (isError) {
+            dot.className += 'bg-rose-500 border border-rose-500 scale-110';
+          } else if (idx < currentPin.length) {
+            dot.className += 'bg-[#3B408B] border border-[#3B408B] scale-110';
+          } else {
+            dot.className += 'bg-[#EFEFF8] border border-[#3B408B]/20';
+          }
+        });
+      }
+
+      function setCardUnlocked(unlocked) {
+        isUnlocked = unlocked;
+        if (idCardContent) {
+          if (unlocked) {
+            idCardContent.classList.remove('blur-md', 'scale-[1.03]');
+            idCardContent.classList.add('blur-0', 'scale-100');
+          } else {
+            idCardContent.classList.remove('blur-0', 'scale-100');
+            idCardContent.classList.add('blur-md', 'scale-[1.03]');
+            closeInspectModal();
+          }
+        }
+        if (idLockOverlay) {
+          if (unlocked) {
+            idLockOverlay.classList.add('opacity-0', 'pointer-events-none');
+          } else {
+            idLockOverlay.classList.remove('opacity-0', 'pointer-events-none');
+          }
+        }
+        actionButtons.forEach((btn) => {
+          if (unlocked) {
+            btn.classList.remove('opacity-50');
+            btn.classList.add('opacity-100');
+          } else {
+            btn.classList.remove('opacity-100');
+            btn.classList.add('opacity-50');
+          }
+        });
+      }
+
+      function handlePinInput(digit) {
+        if (isChecking || currentPin.length >= 8) return;
+        currentPin += digit;
+        renderPinDots();
+
+        if (currentPin.length === 8) {
+          isChecking = true;
+          if (currentPin === CORRECT_PIN) {
+            setTimeout(() => {
+              setCardUnlocked(true);
+              closePasscodeModal();
+              showToast('ปลดล็อกบัตรประชาชนสำเร็จ');
+              isChecking = false;
+            }, 120);
+          } else {
+            renderPinDots(true);
+            if (passcodeDotsWrap) {
+              passcodeDotsWrap.classList.remove('animate-shake');
+              void passcodeDotsWrap.offsetWidth;
+              passcodeDotsWrap.classList.add('animate-shake');
+            }
+            showToast('รหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง');
+            setTimeout(() => {
+              currentPin = '';
+              renderPinDots(false);
+              isChecking = false;
+            }, 400);
+          }
+        }
+      }
+
+      // Bind ID card click
+      if (idCardTrigger) {
+        idCardTrigger.addEventListener('click', () => {
+          if (!isUnlocked) {
+            openPasscodeModal();
+          } else {
+            showToast('แสดงข้อมูลบัตรประชาชนดิจิทัล');
+          }
+        });
+      }
+
+      // Bind 3 Action Buttons
+      const btnProfile = document.getElementById('btn-action-profile');
+      const btnExpand = document.getElementById('btn-action-expand');
+      const btnFlip = document.getElementById('btn-action-flip');
+
+      // Inspection Overlay State & Controls
+      const cardInspectModal = document.getElementById('card-inspect-modal');
+      const idInspectCard = document.getElementById('id-inspect-card');
+      const holoSheenLayer = document.getElementById('holo-sheen-layer');
+      const btnInspectBack = document.getElementById('btn-inspect-back');
+      const btnInspectRotate = document.getElementById('btn-inspect-rotate');
+      const btnInspectClose = document.getElementById('btn-inspect-close');
+      let inspectRotation = 90;
+      let isFlipped = false;
+
+      function applyInspectTransform(tiltX = 0, tiltY = 0) {
+        if (!idInspectCard) return;
+        const flipY = isFlipped ? 180 : 0;
+        idInspectCard.style.transform =
+          `rotate(${inspectRotation}deg) rotateX(${tiltX}deg) rotateY(${flipY + tiltY}deg) scale(1.18)`;
+      }
+
+      function openInspectModal() {
+        if (!cardInspectModal) return;
+        inspectRotation = 90;
+        applyInspectTransform(0, 0);
+        cardInspectModal.classList.remove('pointer-events-none', 'opacity-0');
+        cardInspectModal.classList.add('pointer-events-auto', 'opacity-100');
+        cardInspectModal.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeInspectModal() {
+        if (!cardInspectModal) return;
+        cardInspectModal.classList.remove('opacity-100', 'pointer-events-auto');
+        cardInspectModal.classList.add('opacity-0', 'pointer-events-none');
+        cardInspectModal.setAttribute('aria-hidden', 'true');
+      }
+
+      if (btnProfile) {
+        btnProfile.addEventListener('click', () => {
+          if (!isUnlocked) return openPasscodeModal();
+          showToast('เปิดดูข้อมูลส่วนตัวเจ้าของบัตร');
+        });
+      }
+      if (btnExpand) {
+        btnExpand.addEventListener('click', () => {
+          if (!isUnlocked) return openPasscodeModal();
+          openInspectModal();
+        });
+      }
+      if (btnFlip) {
+        btnFlip.addEventListener('click', () => {
+          if (!isUnlocked) return openPasscodeModal();
+          isFlipped = !isFlipped;
+          if (idCardContent) {
+            idCardContent.style.transform = isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
+          }
+          applyInspectTransform(0, 0);
+          showToast(isFlipped ? 'สลับดูข้อมูลด้านหลังบัตร' : 'สลับดูข้อมูลด้านหน้าบัตร');
+        });
+      }
+
+      if (btnInspectBack) btnInspectBack.addEventListener('click', closeInspectModal);
+      if (btnInspectClose) btnInspectClose.addEventListener('click', closeInspectModal);
+      if (btnInspectRotate) {
+        btnInspectRotate.addEventListener('click', () => {
+          inspectRotation = (inspectRotation + 90) % 360;
+          applyInspectTransform(0, 0);
+        });
+      }
+
+      // Interactive tilt & holographic sheen on inspection card
+      if (cardInspectModal && idInspectCard) {
+        const handleTilt = (clientX, clientY) => {
+          const rect = idInspectCard.getBoundingClientRect();
+          const nx = ((clientX - rect.left) / Math.max(rect.width, 1)) - 0.5;
+          const ny = ((clientY - rect.top) / Math.max(rect.height, 1)) - 0.5;
+          applyInspectTransform(-ny * 18, nx * 18);
+          if (holoSheenLayer) {
+            const pos = 30 + (nx + 0.5) * 40;
+            holoSheenLayer.style.backgroundPosition = `${pos}% ${pos}%`;
+            holoSheenLayer.style.opacity = '0.9';
+          }
+        };
+
+        cardInspectModal.addEventListener('mousemove', (e) => handleTilt(e.clientX, e.clientY));
+        cardInspectModal.addEventListener('touchmove', (e) => {
+          if (e.touches && e.touches[0]) {
+            handleTilt(e.touches[0].clientX, e.touches[0].clientY);
+          }
+        }, { passive: true });
+        cardInspectModal.addEventListener('mouseleave', () => {
+          applyInspectTransform(0, 0);
+          if (holoSheenLayer) holoSheenLayer.style.opacity = '0.55';
+        });
+      }
+
+      // Bind Keypad
+      keypadBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const digit = btn.getAttribute('data-key');
+          if (digit !== null) handlePinInput(digit);
+        });
+      });
+
+      if (backspaceBtn) {
+        backspaceBtn.addEventListener('click', () => {
+          if (isChecking || currentPin.length === 0) return;
+          currentPin = currentPin.slice(0, -1);
+          renderPinDots();
+        });
+      }
+
+      if (passcodeBackdrop) {
+        passcodeBackdrop.addEventListener('click', closePasscodeModal);
+      }
+
+      if (forgotPinBtn) {
+        forgotPinBtn.addEventListener('click', () => {
+          showToast('รหัสผ่านสำหรับเดโมคือ 04052009');
+        });
+      }
+
+      // Top Header Buttons
+      if (btnLock) {
+        btnLock.addEventListener('click', () => {
+          if (cardInspectModal && cardInspectModal.classList.contains('opacity-100')) {
+            inspectRotation = (inspectRotation + 90) % 360;
+            applyInspectTransform(0, 0);
+            showToast(`หมุนบัตร ${inspectRotation}°`);
+            return;
+          }
+          setCardUnlocked(false);
+          showToast('ล็อกบัตรประชาชนเพื่อความปลอดภัยแล้ว');
+        });
+      }
+      if (btnNotify) {
+        btnNotify.addEventListener('click', () => {
+          showToast('ไม่มีการแจ้งเตือนใหม่');
+        });
+      }
+      if (btnSeeAll) {
+        btnSeeAll.addEventListener('click', () => {
+          showToast('เปิดดูเมนูบริการทั้งหมด');
+        });
+      }
+      if (btnChat) {
+        btnChat.addEventListener('click', () => {
+          showToast('เปิดแชทติดต่อเจ้าหน้าที่');
+        });
+      }
+      if (btnScan) {
+        btnScan.addEventListener('click', () => {
+          showToast('เปิดกล้องสแกน QR Code');
+        });
+      }
+
+      // Generic Toast Triggers (Services, Banners, Announcements)
+      document.querySelectorAll('[data-toast]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const msg = el.getAttribute('data-toast');
+          if (msg) showToast(msg);
+        });
+      });
+
+      // Bottom Navigation Tabs
+      const navTabs = document.querySelectorAll('.nav-tab');
+      navTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const tabName = tab.getAttribute('data-tab') || '';
+          navTabs.forEach((t) => {
+            t.classList.remove('text-[#3B408B]');
+            t.classList.add('text-slate-500');
+            const indicator = t.querySelector('.tab-indicator');
+            if (indicator) {
+              indicator.classList.remove('bg-[#3B408B]');
+              indicator.classList.add('bg-transparent');
+            }
+          });
+          tab.classList.remove('text-slate-500');
+          tab.classList.add('text-[#3B408B]');
+          const activeIndicator = tab.querySelector('.tab-indicator');
+          if (activeIndicator) {
+            activeIndicator.classList.remove('bg-transparent');
+            activeIndicator.classList.add('bg-[#3B408B]');
+          }
+          showToast(`เมนู: ${tabName}`);
+        });
+      });
+
+      // Banner Auto-Slide Carousel (every 4000ms)
+      function updateBannerUI() {
+        if (bannerTrack) {
+          bannerTrack.style.transform = `translateX(-${currentSlide * 100}%)`;
+        }
+        if (dot0 && dot1) {
+          if (currentSlide === 0) {
+            dot0.className = 'w-4 h-1.5 rounded-full bg-[#3B408B] transition-all duration-300 cursor-pointer';
+            dot1.className = 'w-1.5 h-1.5 rounded-full bg-slate-300 transition-all duration-300 cursor-pointer';
+          } else {
+            dot0.className = 'w-1.5 h-1.5 rounded-full bg-slate-300 transition-all duration-300 cursor-pointer';
+            dot1.className = 'w-4 h-1.5 rounded-full bg-[#3B408B] transition-all duration-300 cursor-pointer';
+          }
+        }
+      }
+
+      function startBannerAutoSlide() {
+        if (bannerInterval) clearInterval(bannerInterval);
+        bannerInterval = setInterval(() => {
+          currentSlide = (currentSlide + 1) % totalSlides;
+          updateBannerUI();
+        }, 4000);
+      }
+
+      function pauseAndResumeBanner() {
+        if (bannerInterval) {
+          clearInterval(bannerInterval);
+          bannerInterval = null;
+        }
+        if (bannerResumeTimer) clearTimeout(bannerResumeTimer);
+        bannerResumeTimer = setTimeout(startBannerAutoSlide, 3000);
+      }
+
+      if (dot0) {
+        dot0.addEventListener('click', () => {
+          currentSlide = 0;
+          updateBannerUI();
+          pauseAndResumeBanner();
+        });
+      }
+      if (dot1) {
+        dot1.addEventListener('click', () => {
+          currentSlide = 1;
+          updateBannerUI();
+          pauseAndResumeBanner();
+        });
+      }
+
+      // Start carousel immediately
+      updateBannerUI();
+      startBannerAutoSlide();
+    });
+  </script>
+</body>
+</html>
